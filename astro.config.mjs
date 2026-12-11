@@ -5,8 +5,12 @@ import path from 'node:path';
 import fs from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import cloudflare from '@astrojs/cloudflare';
+import node from '@astrojs/node';
 
 import react from '@astrojs/react';
+
+const isNodeRuntime = process.env.ASTRO_RUNTIME === 'node';
+const siteUrl = isNodeRuntime && process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined;
 
 /**
  * Plugin untuk memastikan tidak ada file rahasia (.dev.vars, .env)
@@ -46,7 +50,18 @@ function cleanDistSecretsIntegration() {
 // https://astro.build/config
 export default defineConfig({
   session: false,
-  adapter: cloudflare({
+  ...(isNodeRuntime ? {
+    output: 'server',
+    site: siteUrl?.origin,
+    security: {
+      allowedDomains: [
+        { hostname: 'localhost' },
+        { hostname: '127.0.0.1' },
+        ...(siteUrl ? [{ hostname: siteUrl.hostname }] : []),
+      ],
+    },
+  } : {}),
+  adapter: isNodeRuntime ? node({ mode: 'standalone' }) : cloudflare({
     imageService: 'passthrough',
     prerenderEnvironment: 'node',
     platformProxy: {
@@ -57,5 +72,12 @@ export default defineConfig({
   integrations: [cleanDistSecretsIntegration(), react()],
   vite: {
     plugins: [tailwindcss()],
+    ...(isNodeRuntime ? {
+      resolve: {
+        alias: {
+          'cloudflare:workers': fileURLToPath(new URL('./src/lib/node-env.ts', import.meta.url)),
+        },
+      },
+    } : {}),
   },
 });

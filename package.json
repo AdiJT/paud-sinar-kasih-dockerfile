@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "start": "node scripts/start-node.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "cek-dummy": "node scripts/cek-dummy.mjs",
@@ -17,9 +18,12 @@
     "uji-admin": "node scripts/uji-admin.mjs",
     "uji-pendaftaran-d1": "node scripts/uji-pendaftaran-d1.mjs",
     "uji-dark": "node scripts/uji-dark-admin.mjs",
-    "uji-impersonasi": "node scripts/uji-impersonasi.mjs"
+    "uji-impersonasi": "node scripts/uji-impersonasi.mjs",
+    "uji-d1-http": "node --test scripts/uji-d1-http.mjs",
+    "uji-coolify": "node scripts/uji-coolify.mjs"
   },
   "dependencies": {
+    "@astrojs/node": "~11.1.0",
     "@astrojs/react": "^7.1.7",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

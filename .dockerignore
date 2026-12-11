@@ -1,0 +1,38 @@
+# Dependencies and generated output must be built inside the Linux image.
+**/node_modules
+**/dist
+**/.astro
+**/.wrangler
+**/.cache
+coverage
+playwright-report
+test-results
+screenshots
+
+# Local secrets, credentials, and database files.
+**/.env
+**/.env.*
+**/.dev.vars
+**/.dev.vars.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+**/*.db-*
+
+# Version control, editor settings, and local tooling.
+.git
+.github
+.vscode
+.idea
+**/.DS_Store
+**/Thumbs.db
+**/*.log
+**/*.zip
+**/*.tar
+**/*.tar.gz
+**/*.bat
+AGENTS.md
+CLAUDE.md

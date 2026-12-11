@@ -5,6 +5,74 @@ Proyek ini dibangun menggunakan arsitektur **Cloudflare Workers (dengan Aset Sta
 
 ---
 
+## Deploy ke Coolify (Dockerfile + Cloudflare D1)
+
+`Dockerfile` menjalankan **Astro SSR dengan adapter Node.js standalone** di port **4321**. Database tetap Cloudflare D1; build Node mengaksesnya melalui REST API Cloudflare, termasuk sesi admin, konten, pendaftaran, dan BLOB media. Build Cloudflare Workers masih tersedia melalui `npm run build` tanpa `ASTRO_RUNTIME=node`.
+
+Image memakai pengguna non-root dan dependensi produksi. Server Node juga menerapkan header `noindex` pada aset statis dan menangani penghentian container melalui SIGTERM.
+
+### Pengaturan aplikasi Coolify
+
+1. Hubungkan repository ini sebagai aplikasi dengan **Build Pack / Build Strategy: Dockerfile**.
+2. Gunakan **Base Directory: `/`**, **Dockerfile Location: `/Dockerfile`**, dan **Ports Exposes: `4321`**. Perintah build dan start sudah ditentukan dalam Dockerfile.
+3. Tambahkan domain HTTPS aplikasi, lalu isi variabel berikut di **Environment Variables**:
+
+| Variabel | Ketersediaan | Nilai |
+| --- | --- | --- |
+| `SITE_URL` | Build dan runtime | URL HTTPS domain aplikasi, misalnya `https://sekolah.example.com`. Domain ini dipakai untuk validasi host dan header proxy; perubahan domain memerlukan rebuild. |
+| `CLOUDFLARE_ACCOUNT_ID` | Runtime saja | Account ID pemilik D1, sesuai `account_id` di `wrangler.jsonc`. |
+| `CLOUDFLARE_D1_DATABASE_ID` | Runtime saja | Database ID D1, sesuai `d1_databases[0].database_id` di `wrangler.jsonc`. |
+| `CLOUDFLARE_API_TOKEN` | Runtime saja, rahasia | API token dengan izin **Account > D1 > Edit** (D1 Write), dibatasi ke akun pemilik database. |
+| `ADMIN_RAHASIA` | Runtime saja, rahasia | Rahasia admin minimal 24 karakter. |
+| `SESI_KUNCI` | Runtime saja, rahasia | Kunci sesi acak minimal 32 karakter. |
+| `EMAIL_API_KEY` | Runtime saja, rahasia | API key Resend untuk formulir kontak dan pendaftaran. |
+| `EMAIL_PENERIMA` | Runtime saja | Email sekolah/penerima yang diizinkan Resend. |
+| `EMAIL_PENGIRIM` | Runtime saja | Alamat pengirim Resend, misalnya `onboarding@resend.dev`. |
+| `PENDAFTARAN_AKTIF` | Runtime saja | `true` atau `false`; pengaturan pada database tetap digunakan oleh aplikasi. |
+| `WHATSAPP_TUJUAN_SEMENTARA` | Runtime saja, opsional | Kosongkan untuk memakai nomor resmi sekolah. |
+
+Jangan aktifkan ketersediaan **build** untuk token dan rahasia. Variabel yang sebelumnya disimpan di Cloudflare Worker perlu diisi juga di Coolify. `HOST=0.0.0.0`, `PORT=4321`, dan `NODE_ENV=production` sudah ditetapkan dalam image. Pastikan proxy Coolify meneruskan `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, dan `X-Forwarded-For` serta akses publik melewati proxy.
+
+4. Gunakan health check bawaan Dockerfile (nonaktifkan override **Healthcheck** di dashboard), atau atur HTTP health check **GET `/`**, port **4321**. Image menyediakan `curl` untuk keduanya.
+5. Sebelum deployment pertama ke database baru, terapkan migrasi dan seed dari komputer pengembang yang memiliki akses Cloudflare:
+
+   ```bash
+   npx wrangler d1 migrations apply DB --remote
+   npx wrangler d1 execute DB --remote --file=migrations/seed.sql
+   ```
+
+   Database yang sudah digunakan tetap memakai data yang ada. Container tidak menjalankan migrasi atau seed otomatis saat start/redeploy. Tidak diperlukan volume database di Coolify karena data, sesi, dan unggahan media berada di D1.
+
+6. Klik **Deploy**, lalu periksa beranda, login admin, penyimpanan konten, dan formulir melalui domain HTTPS. Akun bawaan berasal dari migrasi proyek; ubah kata sandinya melalui profil akun sebelum situs digunakan.
+
+### Menjalankan image secara lokal
+
+```bash
+docker build --build-arg SITE_URL=http://localhost:4321 -t paud-sinar-kasih .
+docker run --rm --name paud-sinar-kasih -p 4321:4321 --env-file .env paud-sinar-kasih
+```
+
+Isi `.env` berdasarkan `.env.example` dengan kredensial D1 dan rahasia yang sesuai. Perintah ini mengakses **database D1 yang ditentukan**, sehingga gunakan database terpisah untuk pengujian. `.env`, `.dev.vars`, data emulator, dan dependensi lokal dikecualikan dari build context oleh `.dockerignore`. Tidak ada kredensial yang perlu disalin ke image.
+
+Koneksi dari Coolify menggunakan D1 REST API sehingga memiliki latensi jaringan dan batas laju API Cloudflare. Token dibutuhkan untuk membaca maupun mengubah data. Pengujian konektor tanpa kredensial atau akses database: `npm run uji-d1-http` (Node 24).
+
+Untuk menguji build Node melalui simulasi proxy HTTPS dan D1 REST lokal (SSR, login, sesi, CSRF, mutasi konten, serta unggah/baca media), gunakan Node 24 dan PowerShell:
+
+```powershell
+$env:ASTRO_RUNTIME = 'node'
+$env:SITE_URL = 'https://sekolah.example.com'
+npm run build
+npm run uji-coolify
+Remove-Item Env:ASTRO_RUNTIME
+Remove-Item Env:SITE_URL
+```
+
+Simulasi memakai SQLite di memori, tidak membaca token Cloudflare asli, dan tidak mengubah database D1. Ini memeriksa aplikasi hasil build; build image Docker tetap perlu diverifikasi di mesin Docker/Coolify.
+
+Referensi: [Dockerfile di Coolify](https://coolify.io/docs/applications/builds/dockerfile), [adapter Node.js Astro](https://docs.astro.build/en/guides/integrations-guide/node/), dan [D1 Query API](https://developers.cloudflare.com/api/d1/methods/query/).
+
+---
+
 ## 📌 Status Data Proyek & Pelacakan Metadata
 
 Tampilan website dibuat **bersih tanpa penanda/badge dummy di tampilan halaman**. Seluruh data yang belum lengkap ditampilkan sebagai *"Sedang dilengkapi"* pada tabel/daftar atau keadaan kosong yang bersih (Guru & Galeri).
